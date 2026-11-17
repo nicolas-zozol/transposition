@@ -4,7 +4,7 @@
 import type { Fonctionnalite, Taille } from '@/domaine/format'
 import { nb, NBSP, pl } from "@/domaine/formats"
 import type { ArbreIndexe, Index, Noeud } from '@/domaine/indexation'
-import { arbreDe } from '@/domaine/indexation'
+import { arbreDe, fonctionnaliteDe } from '@/domaine/indexation'
 import { LIB, libelleConfiance, libelleOrdre, marque, type Marque } from "@/domaine/libelles"
 import type { Etat } from '@/magasin/etat'
 import type { CibleSuivi, Magasin } from '@/magasin/magasin'
@@ -25,7 +25,10 @@ export function marquesNoeud(e: Etat, _a: ArbreIndexe, n: Noeud): Marque[] {
   const fn = e.donnees.fonctions[n.fonction]
   const out: Marque[] = []
   if (n.mode === 'reference') out.push(marque(LIB.mode.reference))
-  if (n.mode === 'autreArbre') out.push(marque(LIB.mode.autreArbre, 'Autre arbre' + (ix.parSignature[n.fonction] ? NBSP + ix.parSignature[n.fonction] : '')))
+  if (n.mode === 'autreArbre') {
+    const id = fonctionnaliteDe(ix, n.fonction)
+    out.push(marque(LIB.mode.autreArbre, 'Autre arbre' + (id ? NBSP + id : '')))
+  }
   if (n.mode === 'arret') out.push(marque(LIB.mode.arret))
   if (n.post) out.push(marque(LIB.post))
   if (fn && fn.objet && ix.socle[fn.objet]) out.push(marque(LIB.socle))

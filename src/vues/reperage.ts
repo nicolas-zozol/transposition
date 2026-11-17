@@ -2,7 +2,7 @@
 
 import { compte, nb, NBSP } from '@/domaine/formats'
 import type { ArbreIndexe, Noeud } from '@/domaine/indexation'
-import { arbreDe, nomDansArbre, nomFonction } from '@/domaine/indexation'
+import { arbreDe, fonctionnaliteDe, nomDansArbre, nomFonction } from '@/domaine/indexation'
 import { def, LIB, libelleConfiance, marque, QUESTIONS, type Marque } from '@/domaine/libelles'
 import { estOuvert } from '@/magasin/etat'
 import type { Magasin } from '@/magasin/magasin'
@@ -92,15 +92,15 @@ function ficheFonction(m: Magasin, a: ArbreIndexe, n: Noeud) {
     if (t.arrets) morceaux.push(compte(t.arrets, 'arrêt', 'arrêts'))
     if (t.posts) morceaux.push(compte(t.posts, 'appel en différé', 'appels en différé'))
   }
-  const idSig = ix.parSignature[n.fonction]
-  const fSig = idSig ? ix.parId[idSig] : undefined
+  const fonctionnalitesSig = (ix.parSignature[n.fonction] || []).map((id) => ix.parId[id]).filter((x) => !!x)
+  const idSig = fonctionnaliteDe(ix, n.fonction)
   const ar = n.mode === 'arret' && fn ? a.arrets[fn.objet] : null
   const differes: Array<{ fonction: string; ligne: string; lieu: string; aller: () => void }> = []
   Object.keys(ix.arbres).forEach((sig) => {
     const b = ix.arbres[sig]
     ;(b.parFonction[n.fonction] || []).forEach((x) => {
       if (!x.post || !x.parent) return
-      const idArbre = ix.parSignature[sig]
+      const idArbre = fonctionnaliteDe(ix, sig)
       const ici = b === a
       const parent = x.parent
       differes.push({
@@ -123,9 +123,10 @@ function ficheFonction(m: Magasin, a: ArbreIndexe, n: Noeud) {
     else appelleVide = 'Aucun appel résolu.'
   }
   const ailleurs = (ix.presence[n.fonction] || [])
-    .filter((sig) => sig !== a.signature && ix.parSignature[sig])
-    .map((sig) => {
-      const id = ix.parSignature[sig]
+    .filter((sig) => sig !== a.signature)
+    .map((sig) => fonctionnaliteDe(ix, sig))
+    .filter((id) => id !== undefined)
+    .map((id) => {
       const f = ix.parId[id]
       return { id, titre: f ? f.titre : '', ouvrir: () => m.ouvrirFonctionnalite(id, { fonction: n.fonction }) }
     })
@@ -142,9 +143,9 @@ function ficheFonction(m: Magasin, a: ArbreIndexe, n: Noeud) {
     nonResolus: nb((fn && fn.nonResolus) || 0),
     tailles: morceaux,
     tailleVide: n.mode === 'arret' ? "Hors de la taille : l'arbre s'arrête ici." : '—',
-    aSignature: !!fSig,
-    signatureTexte: fSig ? 'Signature mère de ' + idSig + ' ' + fSig.titre : '',
-    signatureAilleurs: !!fSig && n.mode !== 'racine',
+    aSignature: fonctionnalitesSig.length > 0,
+    signatureTexte: fonctionnalitesSig.length ? 'Signature mère de ' + fonctionnalitesSig.map((x) => x.id + ' ' + x.titre).join(', ') : '',
+    signatureAilleurs: fonctionnalitesSig.length > 0 && n.mode !== 'racine',
     ouvrirSignature: () => {
       if (idSig) m.ouvrirFonctionnalite(idSig)
     },

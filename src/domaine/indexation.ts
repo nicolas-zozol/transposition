@@ -45,7 +45,8 @@ export interface Index {
   liste: Fonctionnalite[]
   parId: Record<IdFonctionnalite, Fonctionnalite>
   enfants: Record<IdFonctionnalite, Fonctionnalite[]>
-  parSignature: Record<IdFonction, IdFonctionnalite>
+  /** Les fonctionnalités d'une signature, dans l'ordre du fichier : plusieurs sous-fonctionnalités peuvent la partager. */
+  parSignature: Record<IdFonction, IdFonctionnalite[]>
   arbres: Record<IdFonction, ArbreIndexe>
   presence: Record<IdFonction, IdFonction[]>
   socle: Record<string, Utilitaire>
@@ -97,7 +98,7 @@ export function indexer(d: FichierDeDonnees): Index {
     ix.parId[f.id] = f
     if (f.mere) (ix.enfants[f.mere] = ix.enfants[f.mere] || []).push(f)
     const s = f.reperage && f.reperage.signature
-    if (s && !ix.parSignature[s]) ix.parSignature[s] = f.id
+    if (s) (ix.parSignature[s] = ix.parSignature[s] || []).push(f.id)
     ;(f.regles || []).forEach((r) => {
       ix.regles[r.id] = { regle: r, fonctionnalite: f }
     })
@@ -122,6 +123,12 @@ export function indexer(d: FichierDeDonnees): Index {
 export function arbreDe(ix: Index, f: Fonctionnalite | null | undefined): ArbreIndexe | null {
   const s = f && f.reperage && f.reperage.signature
   return (s && ix.arbres[s]) || null
+}
+
+/** La fonctionnalité qu'ouvre un lien vers l'arbre d'une signature : la première lue quand plusieurs la partagent. */
+export function fonctionnaliteDe(ix: Index, signature: IdFonction): IdFonctionnalite | undefined {
+  const ids = ix.parSignature[signature]
+  return ids && ids[0]
 }
 
 /** Nom d'une fonction : l'objet en préfixe discret, la fonction en clair. Une fonction globale répète son nom : on l'écrit une fois. */

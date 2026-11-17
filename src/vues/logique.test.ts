@@ -11,6 +11,46 @@ import { vueGraphe } from './graphe'
 import { vueRegles } from './regles'
 import { vueReperage } from './reperage'
 
+/* Le cas de F04.1 dans les données réelles : une mère signalée, sans manquantes ; deux sous-fonctionnalités extraites
+   sans leurs dépendances, sur une même signature. L'arbre de la mère renvoie à cet arbre partagé, qui lance en différé
+   une fonction que la mère appelle aussi. */
+function jeuSignaturePartagee(): FichierDeDonnees {
+  const taille = { fonctions: 2, lignes: 40, profondeur: 1, datawindows: 0, nonResolus: 0, arrets: 0, posts: 0 }
+  const fonction = { objet: 'w_fact', nature: 'evenement' as const, fichier: 'admin/fact.pbl.src/w_fact.srw' }
+  return {
+    versionFormat: 1,
+    produitLe: '2026-11-17',
+    application: 'essai',
+    fonctions: {
+      'w_fact.dw_lcl.ue_recalc_sejour': fonction,
+      'w_fact.dw_lcl.uf_calcul_sej': fonction,
+      'w_fact.ue_imprimer': fonction,
+    },
+    arbres: {
+      'w_fact.dw_lcl.ue_recalc_sejour': {
+        taille,
+        appels: [
+          { fonction: 'w_fact.dw_lcl.uf_calcul_sej', ligne: 12, mode: 'autreArbre' },
+          { fonction: 'w_fact.ue_imprimer', ligne: 14, mode: 'developpement' },
+        ],
+      },
+      'w_fact.dw_lcl.uf_calcul_sej': { taille, appels: [{ fonction: 'w_fact.ue_imprimer', ligne: 30, mode: 'developpement', post: true }] },
+    },
+    fonctionnalites: [
+      {
+        id: 'F04.1',
+        titre: 'Recalcul des produits',
+        page: 27,
+        reperage: { signature: 'w_fact.dw_lcl.ue_recalc_sejour', delimitation: 'aucune', ordre: { statut: 'signalee', extractible: false, causes: ['F04.1'] } },
+        extraction: 'notExtracted',
+      },
+      { id: 'F04.1.a', mere: 'F04.1', titre: 'Génération des frais de séjour SH', page: 27, reperage: { signature: 'w_fact.dw_lcl.uf_calcul_sej', delimitation: 'candidate' }, extraction: 'extractedSansDependances' },
+      { id: 'F04.1.b', mere: 'F04.1', titre: 'Génération des forfaits journaliers', page: 27, reperage: { signature: 'w_fact.dw_lcl.uf_calcul_sej', delimitation: 'candidate' }, extraction: 'extractedSansDependances' },
+    ],
+    dependances: { socle: [], aretes: [] },
+  }
+}
+
 describe('Repérage', () => {
   it("arbre de F07.1 : mesures, lignes, fiche de la signature", () => {
     const m = magasin({ fonctionnalite: 'F07.1' })
@@ -92,6 +132,25 @@ describe('Repérage', () => {
     expect(vueReperage(m).lignes.length).toBeGreaterThan(200)
     m.toutBasculer(false)
     expect(vueReperage(m).lignes).toHaveLength(21)
+  })
+
+  it('signature partagée : la fiche nomme toutes ses fonctionnalités, un lien vers un autre arbre vise la première', () => {
+    const deux = 'Signature mère de F04.1.a Génération des frais de séjour SH, F04.1.b Génération des forfaits journaliers'
+    expect(vueReperage(creerMagasin(jeuSignaturePartagee(), { fonctionnalite: 'F04.1.b' })).fiche?.signatureTexte).toBe(deux)
+
+    const m = creerMagasin(jeuSignaturePartagee(), { fonctionnalite: 'F04.1', fonction: 'w_fact.dw_lcl.uf_calcul_sej' })
+    let v = vueReperage(m)
+    const l = v.lignes.find((x) => x.id === 'w_fact.dw_lcl.uf_calcul_sej')!
+    expect([l.marques.map((x) => txt(x.texte)).join(','), txt(l.suivreLabel)]).toEqual(['Autre arbre F04.1.a', "Ouvrir l'arbre de F04.1.a, Génération des frais de séjour SH"])
+    expect([v.fiche?.signatureTexte, v.fiche?.signatureBouton, v.fiche?.appelleVide]).toEqual([deux, "Ouvrir l'arbre de F04.1.a", "Développée dans l'arbre de F04.1.a."])
+
+    m.ouvrirFonctionnalite('F04.1', { fonction: 'w_fact.ue_imprimer' })
+    v = vueReperage(m)
+    expect(v.fiche?.differes.map((x) => x.fonction + ' ' + txt(x.ligne) + ' ' + x.lieu)).toEqual(["w_fact.dw_lcl.uf_calcul_sej ligne 30 dans l'arbre de F04.1.a"])
+    expect(v.fiche?.ailleurs.map((x) => x.id)).toEqual(['F04.1.a'])
+
+    l.suivre!()
+    expect(m.etat.fonctionnaliteId).toBe('F04.1.a')
   })
 })
 
@@ -178,6 +237,11 @@ describe('Règles et saisies', () => {
     expect(f.aRegles).toBe(false)
     expect(f.vide.texte).toBe("Les règles de F07.1 s'écrivent dans ses sous-fonctionnalités, extraites et testées seules.")
     expect(f.vide.sous.map((s) => s.id + ' ' + txt(s.detail) + ' ' + s.extraction.texte).join(' ; ')).toBe('F07.1.a 3 règles, 1 validée Extraite ; F07.1.b Aucune règle Non extraite')
+  })
+
+  it('sous-fonctionnalité extraite sans ses dépendances, sans manquante connue : avertissement sans liste', () => {
+    const f = vueRegles(creerMagasin(jeuSignaturePartagee(), { onglet: 'regles', fonctionnalite: 'F04.1.b' })).fiche!
+    expect([f.aAlerte, txt(f.alerte), f.depManquantes, f.manquantesEnAlerte]).toEqual([true, 'Extraite sans ses dépendances.', '0', false])
   })
 
   it('une mère écartée par le filtre reste visible, estompée', () => {

@@ -5,7 +5,7 @@ import type { FichierDeDonnees, Saisies, ValeurAvis } from '@/domaine/format'
 import { fichierVide } from '@/domaine/format'
 import { aujourdhui, compte, dateFr, majuscule } from '@/domaine/formats'
 import type { ArbreIndexe, Noeud } from '@/domaine/indexation'
-import { arbreDe, indexer } from '@/domaine/indexation'
+import { arbreDe, fonctionnaliteDe, indexer } from '@/domaine/indexation'
 import type { Onglet } from '@/domaine/libelles'
 import { fichierSaisies, fusionner, phraseFusion, saisiesDe } from '@/domaine/saisies'
 import {
@@ -260,7 +260,7 @@ export function creerMagasin(donnees: FichierDeDonnees | null, options?: Options
       return d && d !== n ? { genre: 'renvoi', noeud: d } : null
     }
     if (n.mode === 'autreArbre') {
-      const id = e.index.parSignature[n.fonction]
+      const id = fonctionnaliteDe(e.index, n.fonction)
       return id ? { genre: 'arbre', id } : null
     }
     if (n.mode === 'arret') {

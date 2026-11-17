@@ -1,8 +1,8 @@
 /* Règles : liste des fonctionnalités, fiche, carte de règle, questions, tests. */
 
-import type { Avis, Fonctionnalite, Regle, Verdict } from '@/domaine/format'
+import type { Avis, Fonctionnalite, IdFonctionnalite, Regle, Verdict } from '@/domaine/format'
 import { compte, dateFr, nb, NBSP, pl } from '@/domaine/formats'
-import { nomFonction } from '@/domaine/indexation'
+import { nomFonction, type Index } from '@/domaine/indexation'
 import { def, LIB, libelleOrdre, marque, point, QUESTIONS, SYNTHESE_VIDE, type Marque, type Ton } from '@/domaine/libelles'
 import { orphelines } from '@/domaine/saisies'
 import type { Etat, FiltreListe, FiltreRegles, Mode } from '@/magasin/etat'
@@ -139,6 +139,16 @@ function regleVue(m: Magasin, f: Fonctionnalite, r: Regle) {
 
 export type VueRegle = ReturnType<typeof regleVue>
 
+function alerteSansDependances(ix: Index, manquantes: IdFonctionnalite[]): string {
+  const avertissement = 'Extraite sans ses dépendances.'
+  if (!manquantes.length) return avertissement
+  const noms = manquantes.map((id) => {
+    const x = ix.parId[id]
+    return id + (x ? ' ' + x.titre : '')
+  })
+  return avertissement + ' ' + pl(manquantes.length, 'Manquante', 'Manquantes') + ' : ' + noms.join(', ') + '.'
+}
+
 function ficheRegles(m: Magasin, f: Fonctionnalite) {
   const e = m.etat
   const ix = e.index
@@ -197,17 +207,7 @@ function ficheRegles(m: Magasin, f: Fonctionnalite) {
     depNote: mere ? 'Celles de sa mère ' + mere.id : '',
     allerDependances: () => m.ouvrirFonctionnalite(manuel.id, { onglet: 'dependances' }),
     aAlerte: f.extraction === 'extractedSansDependances',
-    alerte:
-      'Extraite sans ses dépendances. ' +
-      pl(manquantes.length, 'Manquante', 'Manquantes') +
-      ' : ' +
-      manquantes
-        .map((id) => {
-          const x = ix.parId[id]
-          return id + (x ? ' ' + x.titre : '')
-        })
-        .join(', ') +
-      '.',
+    alerte: alerteSansDependances(ix, manquantes),
     modeItems: [
       { value: 'francais' as Mode, label: 'Français' },
       { value: 'gherkin' as Mode, label: 'Gherkin' },

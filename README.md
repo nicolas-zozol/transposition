@@ -58,7 +58,7 @@ L'écran courant s'écrit dans le fragment (`#onglet=carte&fonctionnalite=F07.1&
 ```sh
 npm run typecheck                      # TypeScript strict
 npm run lint                           # oxlint
-npm test                               # Vitest : domaine, vues, disposition de la carte, persistance (38 tests)
+npm test                               # Vitest : domaine, vues, disposition de la carte, persistance (40 tests)
 node --test scripts/lancer.test.mjs    # essais du lanceur ; réécrivent dist/
 npm run build                          # sans chemin : l'essai depuis le disque attend les données d'exemple
 npm run e2e                            # Playwright : 72 essais
