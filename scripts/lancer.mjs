@@ -1,9 +1,9 @@
 /**
- * Lanceur de `npm run build` et `npm run dev` : écrit public/donnees.js depuis un fichier de données, exemple.json par défaut, puis construit ou sert l'application par l'API JavaScript de Vite.
+ * Package scripts — CLI Node du dépôt : lancer.mjs, lanceur de `npm run build` et `npm run dev`, écrit public/donnees.js depuis un fichier de données, exemple.json par défaut, par ecrire-donnees.mjs, puis construit ou sert l'application par l'API JavaScript de Vite.
  * usage : node scripts/lancer.mjs build|dev [<fichier de données>], depuis la racine du dépôt
  *
  * Design: features/transposition/donnees-application/donnees-en-parametre/donnees-en-parametre.design.md (dépôt pb)
- * Requirements: R-DONNEESPARAM-01, R-DONNEESPARAM-02, R-DONNEESPARAM-03, R-DONNEESPARAM-04, R-DONNEESPARAM-21, R-DONNEESPARAM-22, R-DONNEESPARAM-23, R-DONNEESPARAM-24
+ * Requirements: R-DONNEESPARAM-01, R-DONNEESPARAM-02, R-DONNEESPARAM-03, R-DONNEESPARAM-04, R-DONNEESPARAM-21, R-DONNEESPARAM-22, R-DONNEESPARAM-23, R-DONNEESPARAM-24, R-DONNEESPARAM-41, R-DONNEESPARAM-42
  */
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
