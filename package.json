@@ -4,16 +4,16 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/lancer.mjs dev",
     "donnees": "node scripts/ecrire-donnees.mjs transposition-kit/donnees/exemple.json public/donnees.js",
-    "build": "npm run donnees && tsc -b && vite build",
+    "prebuild": "tsc -b",
+    "build": "node scripts/lancer.mjs build",
     "lint": "oxlint src essais scripts",
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "preview": "vite preview",
-    "predev": "npm run donnees"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@xyflow/react": "^12.12.1",
