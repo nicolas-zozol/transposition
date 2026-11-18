@@ -1,11 +1,17 @@
-/* Le magasin : l'état unique de l'application et ses actions. Porté de creerMagasin, dans prototype/transposition.js.
-   Les vues lisent m.etat et appellent ces actions ; chaque action notifie les abonnés. */
+/**
+ * Le magasin : l'état unique de l'application et ses actions. Porté de creerMagasin, dans prototype/transposition.js.
+ * Les vues lisent m.etat et appellent ces actions ; chaque action notifie les abonnés.
+ *
+ * Design: features/application-validation/journal-saisies/journal-saisies.design.md (dépôt pb-transposition)
+ * Requirements: R-JOURNALSAISIES-41, R-JOURNALSAISIES-42, R-JOURNALSAISIES-43, R-JOURNALSAISIES-46, R-JOURNALSAISIES-47
+ */
 
-import type { FichierDeDonnees, Saisies, ValeurAvis } from '@/domaine/format'
+import type { FichierDeDonnees, GenreLigne, Saisies, ValeurAvis } from '@/domaine/format'
 import { fichierVide } from '@/domaine/format'
 import { aujourdhui, compte, dateFr, majuscule } from '@/domaine/formats'
 import type { ArbreIndexe, Noeud } from '@/domaine/indexation'
 import { arbreDe, fonctionnaliteDe, indexer } from '@/domaine/indexation'
+import { horodatage } from '@/domaine/journal'
 import type { Onglet } from '@/domaine/libelles'
 import { fichierSaisies, fusionner, phraseFusion, saisiesDe } from '@/domaine/saisies'
 import {
@@ -20,6 +26,7 @@ import {
   type FiltreListe,
   type Jeu,
 } from './etat'
+import { creerFileDuJournal, type FileDuJournal } from './envoi'
 
 /** Les réglages de départ : ceux du fragment de l'URL, et ceux qui rejouent un état d'écran. */
 export interface Options {
@@ -46,6 +53,8 @@ export interface Options {
   sansSelection?: boolean
 }
 
+export type ChampJournalise = Exclude<GenreLigne, 'avis'>
+
 export type CibleSuivi = { genre: 'renvoi'; noeud: Noeud } | { genre: 'arbre' | 'arret'; id: string } | null
 
 export interface Magasin {
@@ -71,12 +80,21 @@ export interface Magasin {
   niveauCarte(sens: number): void
   montrerRenvois(oui: boolean): void
   // Saisies
+  /** Donne un avis, et journalise un avis donné ou changé. */
   choisirAvis(id: string, avis: ValeurAvis): void
+  /** Enregistre le commentaire à chaque frappe, sans journaliser. */
   commenter(id: string, texte: string): void
   ouvrirCommentaire(id: string): void
   /** Rend le champ à focaliser, et l'oublie. */
   prendreFocus(): string | null
+  /** Enregistre la réponse à chaque frappe, sans journaliser. */
   repondre(id: string, texte: string): void
+  /** Retient le texte du champ à l'entrée. */
+  entrerChamp(genre: ChampJournalise, id: string): void
+  /** Journalise la ligne du champ quand son texte diffère du texte retenu à l'entrée, puis oublie le champ. */
+  quitterChamp(): void
+  /** Envoie les lignes en attente du journal : le compteur du bandeau. */
+  envoyerLignesEnAttente(): void
   // Dialogues
   ouvrirDialogue(nom: Dialogue): void
   fermerDialogue(): void
@@ -102,8 +120,10 @@ function donneesCompletes(obj: Partial<FichierDeDonnees>): FichierDeDonnees {
   } as FichierDeDonnees
 }
 
-export function creerMagasin(donnees: FichierDeDonnees | null, options?: Options): Magasin {
+/** Le magasin des données ; sans file, une file en mémoire dont le poste ne répond jamais. */
+export function creerMagasin(donnees: FichierDeDonnees | null, options?: Options, file?: FileDuJournal): Magasin {
   const o = options || {}
+  const journal = file || creerFileDuJournal(() => new Promise(() => {}), null)
   let abonnes: Array<() => void> = []
   const d0 = donneesCompletes(donnees || fichierVide())
   const zoom = o.zoom === 'ajuste' ? 'ajuste' : Number(o.zoom) > 0 ? Number(o.zoom) : 1
@@ -134,6 +154,7 @@ export function creerMagasin(donnees: FichierDeDonnees | null, options?: Options
     auteur: o.auteur || '',
     nomSaisi: o.auteur || '',
     enAttente: null,
+    lignesEnAttente: journal.lignes().length,
     dialogue: o.dialogue === 'importer' || o.dialogue === 'exporter' || o.dialogue === 'nom' ? o.dialogue : null,
     importTexte: o.importTexte || '',
     importErreur: o.importErreur || '',
@@ -221,9 +242,13 @@ export function creerMagasin(donnees: FichierDeDonnees | null, options?: Options
   }
 
   /* Navigation */
-  m.allerOnglet = (v) => m.maj({ onglet: v, rechercheOuverte: false })
+  m.allerOnglet = (v) => {
+    m.quitterChamp()
+    m.maj({ onglet: v, rechercheOuverte: false })
+  }
   m.basculerTheme = () => m.maj({ theme: e.theme === 'dark' ? 'light' : 'dark' })
   m.ouvrirFonctionnalite = (id, opts) => {
+    m.quitterChamp()
     if (!e.index.parId[id]) return
     e.fonctionnaliteId = id
     e.cleSel = 'r'
@@ -331,6 +356,36 @@ export function creerMagasin(donnees: FichierDeDonnees | null, options?: Options
   }
   m.montrerRenvois = (oui) => m.maj({ carteRenvois: !!oui })
 
+  /* Journal */
+  let champ: { genre: ChampJournalise; id: string; entree: string } | null = null
+  const texteDuChamp = (genre: ChampJournalise, id: string) => (genre === 'commentaire' ? e.saisies.regles[id]?.commentaire : e.saisies.questions[id]?.reponse) || ''
+
+  function envoyer() {
+    void journal.envoyer().then(() => {
+      const n = journal.lignes().length
+      if (n !== e.lignesEnAttente) m.maj({ lignesEnAttente: n })
+    })
+  }
+  function journaliser(genre: GenreLigne, id: string, valeur: string, maintenant = new Date()) {
+    journal.ajouter({ versionFormat: 1, horodatage: horodatage(maintenant), auteur: e.auteur, genre, id, valeur, produitLe: e.donnees.produitLe })
+    envoyer()
+  }
+  m.entrerChamp = (genre, id) => {
+    if (champ && champ.genre === genre && champ.id === id) return
+    champ = { genre, id, entree: texteDuChamp(genre, id) }
+  }
+  m.quitterChamp = () => {
+    if (!champ) return
+    /* Le dialogue du nom, ouvert par la première frappe, prend le focus sans que la saisie du champ soit finie. */
+    const att = e.enAttente
+    if (e.dialogue === 'nom' && att && att.genre === champ.genre && att.id === champ.id) return
+    const { genre, id, entree } = champ
+    champ = null
+    const texte = texteDuChamp(genre, id)
+    if (texte !== entree) journaliser(genre, id, texte)
+  }
+  m.envoyerLignesEnAttente = envoyer
+
   /* Saisies */
   function demanderNom(attente: Attente | null) {
     e.enAttente = attente
@@ -344,10 +399,12 @@ export function creerMagasin(donnees: FichierDeDonnees | null, options?: Options
     if (s && s.avis === avis) return
     /* Donner un avis ne replie pas les exemples sous les yeux de la personne. */
     if (e.sections['ex:' + id] == null) e.sections['ex:' + id] = !s || s.avis === 'aRevoir'
-    const n: Etat['saisies']['regles'][string] = { avis, auteur: e.auteur, date: aujourdhui() }
+    const maintenant = new Date()
+    const n: Etat['saisies']['regles'][string] = { avis, auteur: e.auteur, date: aujourdhui(maintenant) }
     if (s && s.commentaire) n.commentaire = s.commentaire
     e.saisies.regles[id] = { avis: n.avis, ...(n.commentaire ? { commentaire: n.commentaire } : {}), auteur: n.auteur, date: n.date }
     e.locales.regles[id] = true
+    journaliser('avis', id, avis, maintenant)
     m.notifier()
   }
   m.commenter = (id, texte) => {

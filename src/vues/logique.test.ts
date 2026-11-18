@@ -1,8 +1,9 @@
 /* Repris de prototype/essais/essai-logique.js : Repérage, Règles, saisies, import, Dépendances, Gherkin, sélecteur. */
 
-import { describe, expect, it } from 'vitest'
-import type { FichierDeDonnees } from '@/domaine/format'
+import { describe, expect, it, vi } from 'vitest'
+import type { FichierDeDonnees, LigneJournal } from '@/domaine/format'
 import { gherkin } from '@/domaine/gherkin'
+import { creerFileDuJournal } from '@/magasin/envoi'
 import { creerMagasin } from '@/magasin/magasin'
 import { lireJeu, lireTexte, magasin, txt } from '@/essais-unitaires/donnees'
 import { vueCoquille } from './coquille'
@@ -294,6 +295,58 @@ describe('Import', () => {
     m.importer()
     expect(m.etat.saisies.regles['RM-CHAMBREPART-3'].avis).toBe('aRevoir')
     expect(Object.keys(m.etat.locales.regles)).toEqual([])
+  })
+})
+
+describe('Journal des saisies', () => {
+  const ligneEnAttente = (id: string): LigneJournal => ({ versionFormat: 1, horodatage: '2026-11-18T09:00:00.000+01:00', auteur: 'MARTIN Paul', genre: 'avis', id, valeur: 'validee', produitLe: '2026-11-13' })
+
+  it('le bandeau ne montre aucun compteur quand le journal a tout reçu', () => {
+    expect(vueCoquille(magasin({})).journal.visible).toBe(false)
+  })
+
+  it('« N saisies en attente du journal », « 1 saisie » au singulier, une aide qui nomme npm run dev et npm run preview ; le clic envoie la file', async () => {
+    const recues: string[] = []
+    const file = creerFileDuJournal(async (l) => {
+      recues.push(l.id)
+      return 204
+    }, null)
+    file.ajouter(ligneEnAttente('RM-GHS-1'))
+    file.ajouter(ligneEnAttente('RM-GHS-2'))
+    const m = creerMagasin(lireJeu('exemple'), {}, file)
+    let j = vueCoquille(m).journal
+    expect([j.visible, txt(j.libelle)]).toEqual([true, '2 saisies en attente du journal'])
+    expect(j.aide).toMatch(/npm run dev/)
+    expect(j.aide).toMatch(/npm run preview/)
+    m.maj({ lignesEnAttente: 1 })
+    expect(txt(vueCoquille(m).journal.libelle)).toBe('1 saisie en attente du journal')
+    j.envoyer()
+    await vi.waitFor(() => expect(m.etat.lignesEnAttente).toBe(0))
+    expect(recues).toEqual(['RM-GHS-1', 'RM-GHS-2'])
+    expect(vueCoquille(m).journal.visible).toBe(false)
+  })
+
+  it('les champs de commentaire et de réponse branchent entrerChamp et quitterChamp', async () => {
+    const lignes: LigneJournal[] = []
+    const file = creerFileDuJournal(async (l) => {
+      lignes.push(l)
+      return 204
+    }, null)
+    const m = creerMagasin(lireJeu('exemple'), { auteur: 'MARTIN Paul', onglet: 'regles', fonctionnalite: 'F07.1.a' }, file)
+    const f = vueRegles(m).fiche!
+    const r = f.regles[1]
+    r.entrerCommentaire()
+    r.surCommentaire('Revu.')
+    r.quitterCommentaire()
+    const q = f.questions[1]
+    q.entrerReponse()
+    q.surReponse('Non.')
+    q.quitterReponse()
+    await vi.waitFor(() => expect(file.lignes()).toEqual([]))
+    expect(lignes.map((l) => [l.genre, l.id, l.valeur])).toEqual([
+      ['commentaire', 'RM-CHAMBREPART-2', 'Revu.'],
+      ['reponse', 'Q-CHAMBREPART-2', 'Non.'],
+    ])
   })
 })
 

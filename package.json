@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "preview": "vite preview"
+    "preview": "node scripts/lancer.mjs preview",
+    "reconcilier": "node scripts/reconcilier.mjs"
   },
   "dependencies": {
     "@xyflow/react": "^12.12.1",

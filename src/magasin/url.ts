@@ -48,7 +48,7 @@ export function suivreAdresse(m: Magasin): () => void {
     try {
       history.replaceState(history.state, '', f)
     } catch {
-      /* certains navigateurs refusent en file:// : l'application continue sans mettre l'adresse à jour */
+      /* le navigateur refuse : l'application continue sans mettre l'adresse à jour */
     }
   }
   const relire = () => {

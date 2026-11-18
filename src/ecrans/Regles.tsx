@@ -221,7 +221,16 @@ function Fiche({ f }: { f: FicheRegles }) {
                 <Label htmlFor={q.idChamp} className="text-[13px]/[18px] font-medium">
                   Réponse
                 </Label>
-                <Textarea id={q.idChamp} rows={2} value={q.reponse} onChange={(ev) => q.surReponse(ev.target.value)} placeholder="Votre réponse…" className="min-h-[60px] resize-y" />
+                <Textarea
+                  id={q.idChamp}
+                  rows={2}
+                  value={q.reponse}
+                  onFocus={q.entrerReponse}
+                  onChange={(ev) => q.surReponse(ev.target.value)}
+                  onBlur={q.quitterReponse}
+                  placeholder="Votre réponse…"
+                  className="min-h-[60px] resize-y"
+                />
                 {q.signature && <p className="m-0 text-xs/4 text-muted-foreground">{q.signature}</p>}
               </div>
             ))}
@@ -362,7 +371,9 @@ function Commentaire({ r }: { r: VueRegle }) {
         id={r.idCommentaire}
         rows={2}
         value={r.commentaire}
+        onFocus={r.entrerCommentaire}
         onChange={(ev) => r.surCommentaire(ev.target.value)}
+        onBlur={r.quitterCommentaire}
         placeholder="Ce qui manque, ce qui a changé, ce qu'il faut vérifier…"
         className="min-h-[60px] resize-y"
       />

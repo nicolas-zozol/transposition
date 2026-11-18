@@ -1,4 +1,9 @@
-/* Règles : liste des fonctionnalités, fiche, carte de règle, questions, tests. */
+/**
+ * Règles : liste des fonctionnalités, fiche, carte de règle, questions, tests.
+ *
+ * Design: features/application-validation/journal-saisies/journal-saisies.design.md (dépôt pb-transposition)
+ * Requirements: R-JOURNALSAISIES-42
+ */
 
 import type { Avis, Fonctionnalite, IdFonctionnalite, Regle, Verdict } from '@/domaine/format'
 import { compte, dateFr, nb, NBSP, pl } from '@/domaine/formats'
@@ -92,6 +97,8 @@ function regleVue(m: Magasin, f: Fonctionnalite, r: Regle) {
     commentaire: (s && s.commentaire) || '',
     aideCommentaire: s && s.avis === 'aRevoir' ? 'Dites ce qui est à revoir.' : 'Facultatif.',
     surCommentaire: (texte: string) => m.commenter(r.id, texte),
+    entrerCommentaire: () => m.entrerChamp('commentaire', r.id),
+    quitterCommentaire: () => m.quitterChamp(),
     signature: signer(s),
     nbExemples: 'Exemples · ' + exemples.length,
     exemplesOuverts: exOuverts,
@@ -252,6 +259,8 @@ function ficheRegles(m: Magasin, f: Fonctionnalite) {
         regles: q.regles || [],
         reponse: (s && s.reponse) || '',
         surReponse: (texte: string) => m.repondre(q.id, texte),
+        entrerReponse: () => m.entrerChamp('reponse', q.id),
+        quitterReponse: () => m.quitterChamp(),
         signature: signer(s),
         etat: s ? marque({ ton: 'success', icone: true }, 'Répondue') : marque({ ton: 'neutral', icone: 'clock' }, 'Sans réponse'),
       }

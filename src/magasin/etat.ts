@@ -52,6 +52,8 @@ export interface Etat {
   auteur: string
   nomSaisi: string
   enAttente: Attente | null
+  /** Les lignes que le journal n'a pas reçues. */
+  lignesEnAttente: number
   dialogue: Dialogue | null
   importTexte: string
   importErreur: string

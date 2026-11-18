@@ -1,4 +1,5 @@
-// Essais du lanceur, en série depuis la racine du dépôt : ils réécrivent dist/ et public/donnees.js, et finissent sur une construction sans chemin.
+// Essais du lanceur et du journal des saisies, en série depuis la racine du dépôt : ils réécrivent dist/ et public/donnees.js,
+// écrivent leurs journaux dans un dossier temporaire ou sous test-results/, jamais dans logs/, et finissent sur une construction sans chemin.
 // usage : node --test scripts/lancer.test.mjs
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
@@ -15,8 +16,10 @@ const LANCEUR = path.join(RACINE, 'scripts', 'lancer.mjs')
 const ECRIRE_DONNEES = path.join(RACINE, 'scripts', 'ecrire-donnees.mjs')
 const DIST = path.join(RACINE, 'dist')
 const DONNEES_PUBLIQUES = path.join(RACINE, 'public', 'donnees.js')
-const USAGE = 'usage : npm run build|dev [-- <fichier de données>] ; les options de Vite passent par npx vite'
+const USAGE =
+  'usage : npm run build [-- <fichier de données>] | npm run dev [-- [<fichier de données>] [--journal <dossier>]] | npm run preview [-- --journal <dossier>] ; les options de Vite passent par npx vite'
 const DUREE_MAX = 180_000
+const UN_MIO = 1024 * 1024
 
 const exemple = JSON.parse(readFileSync(path.join(RACINE, 'transposition-kit', 'donnees', 'exemple.json'), 'utf8'))
 const donneesDuLanceur = {
@@ -45,6 +48,15 @@ function lancer(args, cwd = RACINE) {
   return { code: r.status, stdout: r.stdout, stderr: r.stderr }
 }
 
+function jourLocal(d = new Date()) {
+  const z = (n) => String(n).padStart(2, '0')
+  return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate())
+}
+
+function ligneDuJournal(champs = {}) {
+  return { versionFormat: 1, horodatage: '2026-11-18T00:30:12.345+01:00', auteur: 'ESSAI Lanceur', genre: 'avis', id: 'RM-CHAMBREPART-3', valeur: 'validee', produitLe: '2026-11-17', ...champs }
+}
+
 function ligneEcrite(donnees) {
   return 'public/donnees.js écrit : ' + donnees.fonctionnalites.length + ' fonctionnalités, ' + Object.keys(donnees.arbres).length + ' arbres, données du ' + donnees.produitLe + '.'
 }
@@ -69,8 +81,8 @@ function etatDesSorties() {
   return { dist, publiques: existsSync(DONNEES_PUBLIQUES) ? empreinte(DONNEES_PUBLIQUES) : null }
 }
 
-async function demarrerServeur(args) {
-  const enfant = spawn(process.execPath, [LANCEUR, 'dev', ...args], { cwd: RACINE, stdio: 'pipe' })
+async function demarrerServeur(args, { mode = 'dev', env = process.env } = {}) {
+  const enfant = spawn(process.execPath, [LANCEUR, mode, ...args], { cwd: RACINE, stdio: 'pipe', env })
   const fin = new Promise((resolve) => enfant.on('exit', resolve))
   let sortie = ''
   enfant.stdout.setEncoding('utf8')
@@ -96,25 +108,53 @@ async function demarrerServeur(args) {
       assert.equal(reponse.status, 200)
       return reponse.text()
     }
-    return { lire, arreter }
+    const poster = async (corps, methode = 'POST') => {
+      const reponse = await fetch(new URL('api/saisies', base), { method: methode, headers: { 'content-type': 'application/json' }, body: methode === 'GET' ? undefined : corps })
+      await reponse.arrayBuffer()
+      return reponse.status
+    }
+    return { base, lire, poster, sortie: () => sansCouleurs(sortie), arreter }
   } catch (erreur) {
     await arreter()
     throw erreur
   }
 }
 
-test('package.json : prebuild lance tsc -b, build et dev passent par le lanceur, predev disparaît, donnees reste tel quel', () => {
+test('package.json : prebuild lance tsc -b, build, dev et preview passent par le lanceur, reconcilier par sa commande, donnees reste tel quel', () => {
   const { scripts } = JSON.parse(readFileSync(path.join(RACINE, 'package.json'), 'utf8'))
   assert.equal(scripts.prebuild, 'tsc -b')
   assert.equal(scripts.build, 'node scripts/lancer.mjs build')
   assert.equal(scripts.dev, 'node scripts/lancer.mjs dev')
+  assert.equal(scripts.preview, 'node scripts/lancer.mjs preview')
+  assert.equal(scripts.reconcilier, 'node scripts/reconcilier.mjs')
   assert.equal(scripts.predev, undefined)
   assert.equal(scripts.donnees, 'node scripts/ecrire-donnees.mjs transposition-kit/donnees/exemple.json public/donnees.js')
 })
 
-test("usage invalide : code 2, ligne d'usage, rien d'écrit", () => {
+test("usage invalide : code 2, ligne d'usage, rien d'écrit ni servi", () => {
   const avant = etatDesSorties()
-  const usages = [[], ['preview'], ['build', ''], ['dev', ''], ['build', FICHIER_DU_LANCEUR, FICHIER_DU_LANCEUR], ['dev', '--port'], ['build', '-c']]
+  const journal = path.join(dossier, 'journal refuse')
+  const usages = [
+    [],
+    ['inconnu'],
+    ['build', ''],
+    ['dev', ''],
+    ['build', FICHIER_DU_LANCEUR, FICHIER_DU_LANCEUR],
+    ['dev', '--port'],
+    ['build', '-c'],
+    ['dev', '--journal'],
+    ['dev', FICHIER_DU_LANCEUR, '--journal'],
+    ['dev', '--journal', ''],
+    ['dev', '--journal', '--port'],
+    ['dev', '--journal', journal, '--journal', journal],
+    ['build', '--journal', journal],
+    ['build', FICHIER_DU_LANCEUR, '--journal', journal],
+    ['preview', FICHIER_DU_LANCEUR],
+    ['preview', '--journal'],
+    ['preview', '--journal', journal, FICHIER_DU_LANCEUR],
+    ['preview', '--port', '4000'],
+    ['preview', ''],
+  ]
   for (const args of usages) {
     const r = lancer(args)
     assert.equal(r.code, 2, JSON.stringify(args) + '\n' + r.stderr)
@@ -122,6 +162,80 @@ test("usage invalide : code 2, ligne d'usage, rien d'écrit", () => {
     assert.equal(r.stdout, '')
   }
   assert.deepEqual(etatDesSorties(), avant)
+  assert.equal(existsSync(journal), false)
+})
+
+test('preview sans dist/index.html : code 1, une ligne qui renvoie à npm run build, rien de servi, public/donnees.js tel quel', () => {
+  const avant = etatDesSorties()
+  const repertoire = mkdtempSync(path.join(dossier, 'sans dist '))
+  const r = lancer(['preview'], repertoire)
+  assert.equal(r.code, 1, r.stdout + r.stderr)
+  assert.ok(r.stderr.split(/\r?\n/).includes(path.join(repertoire, 'dist', 'index.html') + ' absent : lancer npm run build avant npm run preview.'), r.stderr)
+  assert.doesNotMatch(sansCouleurs(r.stdout), /Local:/)
+  assert.deepEqual(etatDesSorties(), avant)
+})
+
+test("dev --journal <dossier absent> : la ligne s'écrit au fichier du jour du dossier donné, créé ; 400 sans rien écrire sur un corps illisible, mal formé ou de plus d'1 Mio ; 405 hors POST", { timeout: DUREE_MAX }, async () => {
+  const journal = path.join(dossier, 'journaux du lanceur', 'poste A')
+  const serveur = await demarrerServeur(['--journal', journal])
+  try {
+    assert.ok(serveur.sortie().split(/\r?\n/).includes('Journal des saisies : ' + journal), serveur.sortie())
+    const refus = [
+      '{ pas du json',
+      '',
+      JSON.stringify([ligneDuJournal()]),
+      JSON.stringify(ligneDuJournal({ versionFormat: 2 })),
+      JSON.stringify(ligneDuJournal({ auteur: '' })),
+      JSON.stringify(ligneDuJournal({ valeur: 'refusee' })),
+      JSON.stringify(ligneDuJournal({ horodatage: '2026-11-18T00:30:12Z' })),
+      JSON.stringify(ligneDuJournal({ genre: 'commentaire', valeur: 'x'.repeat(UN_MIO) })),
+    ]
+    for (const corps of refus) assert.equal(await serveur.poster(corps), 400, corps.slice(0, 80))
+    assert.equal(await serveur.poster(null, 'GET'), 405)
+    assert.equal(await serveur.poster(JSON.stringify(ligneDuJournal()), 'PUT'), 405)
+    assert.equal(existsSync(journal), false)
+
+    const texte = 'Ligne 1\nLigne 2 « é »'
+    const recue = { produitLe: '2026-11-17', navigateur: 'Edge', ...ligneDuJournal({ genre: 'commentaire', valeur: texte }) }
+    assert.equal(await serveur.poster(JSON.stringify(recue)), 204)
+    const fichier = path.join(journal, 'saisies-' + jourLocal() + '.jsonl')
+    const attendu = JSON.stringify(ligneDuJournal({ genre: 'commentaire', valeur: texte })) + '\n'
+    assert.deepEqual(readdirSync(journal), [path.basename(fichier)])
+    assert.deepEqual(readFileSync(fichier), Buffer.from(attendu, 'utf8'))
+
+    assert.equal(await serveur.poster('{ pas du json'), 400)
+    const salve = Array.from({ length: 20 }, (_, i) => JSON.stringify(ligneDuJournal({ genre: 'reponse', id: 'Q-' + i, valeur: 'Réponse ' + i })))
+    assert.deepEqual(await Promise.all(salve.map((corps) => serveur.poster(corps))), salve.map(() => 204))
+    const lignes = readFileSync(fichier, 'utf8').split('\n')
+    assert.equal(lignes.pop(), '')
+    assert.equal(lignes[0] + '\n', attendu)
+    assert.deepEqual(lignes.slice(1).map((l) => JSON.parse(l).id).sort(), salve.map((c) => JSON.parse(c).id).sort())
+  } finally {
+    await serveur.arreter()
+  }
+})
+
+test('dev --journal <chemin relatif> : résolu contre le répertoire courant ; un dossier non inscriptible répond 500 sans rien écrire', { timeout: DUREE_MAX }, async () => {
+  const relatif = path.join('test-results', 'journal du lanceur')
+  rmSync(path.join(RACINE, relatif), { recursive: true, force: true })
+  let serveur = await demarrerServeur(['--journal', relatif])
+  try {
+    assert.ok(serveur.sortie().split(/\r?\n/).includes('Journal des saisies : ' + path.join(RACINE, relatif)), serveur.sortie())
+    assert.equal(await serveur.poster(JSON.stringify(ligneDuJournal())), 204)
+    assert.ok(existsSync(path.join(RACINE, relatif, 'saisies-' + jourLocal() + '.jsonl')))
+  } finally {
+    await serveur.arreter()
+    rmSync(path.join(RACINE, relatif), { recursive: true, force: true })
+  }
+
+  const pasUnDossier = ecrireTexte('pas un dossier', 'un fichier')
+  serveur = await demarrerServeur([FICHIER_DU_LANCEUR, '--journal', pasUnDossier])
+  try {
+    assert.equal(await serveur.poster(JSON.stringify(ligneDuJournal())), 500)
+    assert.equal(readFileSync(pasUnDossier, 'utf8'), 'un fichier')
+  } finally {
+    await serveur.arreter()
+  }
 })
 
 test('dev sur un fichier hors du dépôt, chemin avec espace : le donnees.js servi porte ses données, lues une fois au lancement', { timeout: DUREE_MAX }, async () => {
@@ -140,12 +254,13 @@ test('dev sur un fichier hors du dépôt, chemin avec espace : le donnees.js ser
   }
 })
 
-test("dev sans chemin, après un dev sur un autre fichier : le donnees.js servi est celui de l'exemple", { timeout: DUREE_MAX }, async () => {
-  const serveur = await demarrerServeur([])
+test("dev sans chemin ni --journal, après un dev sur un autre fichier : le donnees.js servi est celui de l'exemple, le journal est logs/", { timeout: DUREE_MAX }, async () => {
+  const serveur = await demarrerServeur([], { env: { ...process.env, TRANSPOSITION_JOURNAL: path.join(dossier, 'variable heritee') } })
   try {
     const servi = lireDonneesJs(await serveur.lire('donnees.js'))
     assert.deepEqual(servi.donnees, exemple)
     assert.equal(servi.entete, 'Données de Transposition, écrites par scripts/ecrire-donnees.mjs depuis exemple.json.')
+    assert.ok(serveur.sortie().split(/\r?\n/).includes('Journal des saisies : ' + path.join(RACINE, 'logs')), serveur.sortie())
   } finally {
     await serveur.arreter()
   }
@@ -162,6 +277,31 @@ test("build sur un fichier hors du dépôt, chemin avec espace : dist/ porte ses
   assert.deepEqual(construit.donnees, donneesDuLanceur)
   assert.equal(construit.entete, 'Données de Transposition, écrites par scripts/ecrire-donnees.mjs depuis donnees du lanceur.json.')
   for (const { titre } of exemple.fonctionnalites) assert.ok(!texte.includes(titre), titre)
+})
+
+test('preview --journal : sert dist/ et ses données sans écrire public/donnees.js, et journalise', { timeout: DUREE_MAX }, async () => {
+  const avant = etatDesSorties()
+  const journal = path.join(dossier, 'journal de preview')
+  const serveur = await demarrerServeur(['--journal', journal], { mode: 'preview' })
+  try {
+    assert.match(serveur.base, /^http:\/\/localhost:\d+\/$/)
+    assert.ok(serveur.sortie().split(/\r?\n/).includes('Journal des saisies : ' + journal), serveur.sortie())
+    assert.deepEqual(lireDonneesJs(await serveur.lire('donnees.js')).donnees, donneesDuLanceur)
+    assert.match(await serveur.lire('/'), /<div id="root">/)
+    assert.equal(await serveur.poster(JSON.stringify(ligneDuJournal())), 204)
+    assert.equal(readFileSync(path.join(journal, 'saisies-' + jourLocal() + '.jsonl'), 'utf8'), JSON.stringify(ligneDuJournal()) + '\n')
+  } finally {
+    await serveur.arreter()
+  }
+  assert.deepEqual(etatDesSorties(), avant)
+})
+
+test('vite.config.ts : preview.port vaut 5173, le port de dev ; le plugin du journal est inscrit sur TRANSPOSITION_JOURNAL', () => {
+  const config = readFileSync(path.join(RACINE, 'vite.config.ts'), 'utf8')
+  assert.match(config, /preview: \{ port: 5173 \}/)
+  assert.match(config, /journalDesSaisies\(\{ dossier: process\.env\.TRANSPOSITION_JOURNAL \}\)/)
+  assert.match(config, /viteSingleFile\(/)
+  assert.doesNotMatch(config, /file:\/\//)
 })
 
 const echecs = [

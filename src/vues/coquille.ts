@@ -1,4 +1,9 @@
-/* Coquille : barre latérale, bandeau, trois dialogues. */
+/**
+ * Coquille : barre latérale, bandeau et compteur des saisies en attente du journal, trois dialogues.
+ *
+ * Design: features/application-validation/journal-saisies/journal-saisies.design.md (dépôt pb-transposition)
+ * Requirements: R-JOURNALSAISIES-46
+ */
 
 import { compte, dateFr, nb, pl } from '@/domaine/formats'
 import { marque, TITRES, type Onglet } from '@/domaine/libelles'
@@ -30,6 +35,13 @@ export function vueCoquille(m: Magasin) {
       ? null
       : { application: d.application || 'Application', date: dateFr(d.produitLe), fictif: e.jeu !== 'exemple' },
     sansDonnees,
+    journal: {
+      visible: e.lignesEnAttente > 0,
+      libelle: compte(e.lignesEnAttente, 'saisie', 'saisies') + ' en attente du journal',
+      aide:
+        "Le serveur de l'application n'a pas écrit ces saisies dans son journal : elles attendent dans ce navigateur, et partent avec la saisie suivante. Relancez npm run dev ou npm run preview, puis cliquez pour les envoyer.",
+      envoyer: () => m.envoyerLignesEnAttente(),
+    },
     libelleExporter: 'Exporter les saisies' + (nLoc ? ' · ' + nLoc : ''),
     infoExporter: nLoc ? compte(nLoc, 'saisie non exportée', 'saisies non exportées') + ' : elles ne vivent que dans ce navigateur.' : 'Toutes les saisies sont exportées.',
     ouvrirImporter: () => m.ouvrirDialogue('importer'),

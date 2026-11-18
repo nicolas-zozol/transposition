@@ -1,4 +1,9 @@
-/* Saisies : fusion, fichier d'export, saisies orphelines. */
+/**
+ * Saisies : fusion, fichier d'export, saisies orphelines.
+ *
+ * Design: features/application-validation/journal-saisies/journal-saisies.design.md (dépôt pb-transposition)
+ * Requirements: R-JOURNALSAISIES-61
+ */
 
 import { clone, compte, NBSP } from './formats'
 import { LIB } from './libelles'
@@ -16,13 +21,18 @@ export interface Locales {
   questions: Record<string, true>
 }
 
+/** Les saisies d'un fichier de données, sans ses réponses vides. */
 export function saisiesDe(d: FichierDeDonnees | null | undefined): SaisiesCompletes {
   const s: Saisies = (d && d.saisies) || {}
-  return { regles: clone(s.regles || {}), questions: clone(s.questions || {}) }
+  const questions = clone(s.questions || {})
+  Object.keys(questions).forEach((id) => {
+    if (questions[id] && questions[id].reponse === '') delete questions[id]
+  })
+  return { regles: clone(s.regles || {}), questions }
 }
 
-/** Une saisie importée remplace la saisie de même identifiant quand sa date est égale ou postérieure.
- *  Une saisie remplacée n'est plus « non exportée ». */
+/** Une saisie importée remplace la saisie de même identifiant quand sa date est égale ou postérieure ; une réponse
+ *  importée vide retire alors la réponse en place, et compte comme fusionnée. Une saisie remplacée n'est plus « non exportée ». */
 export function fusionner(saisies: SaisiesCompletes, locales: Locales, importees: Saisies | null | undefined): { avis: number; reponses: number } {
   const r = { avis: 0, reponses: 0 }
   const imp = importees || {}
@@ -40,7 +50,16 @@ export function fusionner(saisies: SaisiesCompletes, locales: Locales, importees
     const n = (imp.questions || {})[id]
     const a = saisies.questions[id]
     if (!n || n.reponse == null) return
-    if (!a || String(n.date || '') >= String(a.date || '')) {
+    const plusRecente = !a || String(n.date || '') >= String(a.date || '')
+    if (n.reponse === '') {
+      if (a && plusRecente) {
+        delete saisies.questions[id]
+        delete locales.questions[id]
+        r.reponses++
+      }
+      return
+    }
+    if (plusRecente) {
       saisies.questions[id] = clone(n)
       delete locales.questions[id]
       r.reponses++

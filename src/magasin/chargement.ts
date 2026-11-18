@@ -32,7 +32,7 @@ export async function chargerDonnees(jeu: string | undefined): Promise<{ donnees
       if (estDonnees(x)) return { donnees: x, jeu: 'exemple' }
     }
   } catch {
-    /* en file://, fetch échoue : seul donnees.js fonctionne */
+    /* donnees.json injoignable : l'état vide invite à importer */
   }
   return { donnees: null, jeu: 'exemple' }
 }

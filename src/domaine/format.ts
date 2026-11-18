@@ -1,5 +1,6 @@
-/* Le format du fichier de données et du fichier de saisies, version 1.
-   Transcrit champ pour champ du « Modèle typé » de reference/application-validation.donnees.md. */
+/* Le format du fichier de données, du fichier de saisies et de la ligne du journal des saisies, version 1.
+   Transcrit champ pour champ du « Modèle typé » de reference/application-validation.donnees.md ; la ligne du journal, du design
+   features/application-validation/journal-saisies/journal-saisies.design.md (dépôt pb-transposition), R-JOURNALSAISIES-01. */
 
 export type IdFonction = string
 export type IdFonctionnalite = string
@@ -223,6 +224,23 @@ export interface Reponse {
   reponse: string
   auteur: string
   date: DateIso
+}
+
+/* ── Journal des saisies ── */
+
+export type GenreLigne = 'avis' | 'commentaire' | 'reponse'
+
+/** Une ligne de saisies-AAAA-MM-JJ.jsonl, champs dans l'ordre d'écriture ; le journal ne fait que s'allonger. */
+export interface LigneJournal {
+  versionFormat: 1
+  /** "2026-11-18T00:30:12.345+01:00", l'heure locale du poste. */
+  horodatage: string
+  auteur: string
+  genre: GenreLigne
+  id: IdRegle | IdQuestion
+  /** Une ValeurAvis, un commentaire ou une réponse ; vide, le commentaire ou la réponse est effacé. */
+  valeur: string
+  produitLe: DateIso
 }
 
 /** Un fichier sans contenu : l'état de l'application quand aucune donnée n'est chargée. */

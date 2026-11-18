@@ -71,6 +71,12 @@ export function Coquille() {
             )}
           </div>
           <div className="flex items-center gap-2">
+            {v.journal.visible && (
+              <Button variant="outline" title={v.journal.aide} onClick={v.journal.envoyer} className="border-warning bg-warning-soft text-warning hover:bg-warning-soft hover:text-warning">
+                <Icone nom="triangle-alert" />
+                {v.journal.libelle}
+              </Button>
+            )}
             <Button variant="outline" onClick={v.ouvrirImporter}>
               <Icone nom="upload" />
               Importer

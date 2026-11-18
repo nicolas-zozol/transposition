@@ -1,5 +1,5 @@
 // Écrit le script donnees.js à partir d'un fichier de données JSON.
-// donnees.js pose window.TRANSPOSITION_DONNEES : il se charge aussi depuis le disque (file://), où fetch échoue.
+// donnees.js pose window.TRANSPOSITION_DONNEES ; index.html le charge par une balise script, avant l'application.
 // usage : node scripts/ecrire-donnees.mjs <fichier de données .json> <donnees.js à écrire>
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
