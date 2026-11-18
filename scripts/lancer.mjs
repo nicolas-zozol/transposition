@@ -1,11 +1,11 @@
 /**
- * Package scripts — CLI Node du dépôt : lancer.mjs, lanceur de `npm run build`, `npm run dev` et `npm run preview`. build et dev écrivent public/donnees.js depuis un fichier de données, exemple.json par défaut, par ecrire-donnees.mjs, puis construisent ou servent l'application par l'API JavaScript de Vite ; preview sert dist/. dev et preview journalisent les saisies, dans logs/ ou le dossier --journal.
+ * Package scripts — CLI Node et plugin Vite du dépôt : lancer.mjs, lanceur de `npm run build`, `npm run dev` et `npm run preview` ; ecrire-donnees.mjs, qui écrit public/donnees.js depuis un fichier de données ; reconcilier.mjs, la commande `npm run reconcilier` ; journal.ts, le plugin du journal des saisies, inscrit par vite.config.ts.
  * usage : node scripts/lancer.mjs build [<fichier de données>] | dev [<fichier de données>] [--journal <dossier>] | preview [--journal <dossier>], depuis la racine du dépôt
  *
- * Design: features/transposition/donnees-application/donnees-en-parametre/donnees-en-parametre.design.md (dépôt pb)
- * Requirements: R-DONNEESPARAM-01, R-DONNEESPARAM-02, R-DONNEESPARAM-03, R-DONNEESPARAM-04, R-DONNEESPARAM-21, R-DONNEESPARAM-22, R-DONNEESPARAM-23, R-DONNEESPARAM-24, R-DONNEESPARAM-41, R-DONNEESPARAM-42
+ * Design: features/transposition/donnees-application/donnees-en-parametre/donnees-en-parametre.design.md (dépôt pb-transposition)
+ * Requirements: R-DONNEESPARAM-01, R-DONNEESPARAM-02, R-DONNEESPARAM-03, R-DONNEESPARAM-04, R-DONNEESPARAM-21, R-DONNEESPARAM-22, R-DONNEESPARAM-24, R-DONNEESPARAM-41, R-DONNEESPARAM-42
  * Design: features/application-validation/journal-saisies/journal-saisies.design.md (dépôt pb-transposition)
- * Requirements: R-JOURNALSAISIES-24, R-JOURNALSAISIES-25, R-JOURNALSAISIES-26
+ * Requirements: R-JOURNALSAISIES-21, R-JOURNALSAISIES-22, R-JOURNALSAISIES-23, R-JOURNALSAISIES-24, R-JOURNALSAISIES-25, R-JOURNALSAISIES-63, R-JOURNALSAISIES-64, R-JOURNALSAISIES-83
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
